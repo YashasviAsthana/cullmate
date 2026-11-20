@@ -1,0 +1,536 @@
+/* cullmate design system.
+   Dark and strictly neutral (no tinted greys) so photo colours are judged correctly.
+   Colour is reserved for meaning: gold = cursor / primary action, violet = in the open selection,
+   blue = multi-select, green = pick / better, red = reject. */
+:root {
+  /* surfaces, darkest to lightest */
+  --loupe-bg: #0a0a0a;
+  --bg: #111111;
+  --panel: #171717;
+  --raised: #1d1d1d;
+  --cell: #1c1c1c;
+  --field: #1f1f1f;
+  --hover: #262626;
+  --active: #2e2e2e;
+  --line: #2a2a2a;
+  --line-strong: #3d3d3d;
+
+  /* text */
+  --fg: #ececec;
+  --fg-2: #bdbdbd;
+  --muted: #8c8c8c;
+  --faint: #5e5e5e;
+
+  /* meaning */
+  --accent: #e3a82b;
+  --accent-hi: #f0ba48;
+  --accent-bg: rgba(227, 168, 43, 0.12);
+  --on-accent: #1a1405;
+  --sel: #5b93ff;
+  --sel-bg: rgba(91, 147, 255, 0.14);
+  --pick: #33b872;
+  --pick-bg: rgba(51, 184, 114, 0.12);
+  --reject: #ec5257;
+  --reject-bg: rgba(236, 82, 87, 0.12);
+  --star: #f2c94c;
+  /* "in the open selection": one colour everywhere (grid, chooser, selection page), distinct from
+     picks (green), the cursor (gold) and multi-select (blue) */
+  --insel: #a78bfa;
+  --insel-bg: rgba(167, 139, 250, 0.13);
+  --on-insel: #140c2a;
+  /* heads-up text (guessed matches, closed eyes on a frame): amber, not error red */
+  --warn: #f5b041;
+  /* reasons a frame is better */
+  --good: #6fd39a;
+  /* a retouched copy */
+  --edit: #e3b5f5;
+
+  /* shape */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-pill: 999px;
+  --ctl-h: 28px;
+  --ctl-h-sm: 24px;
+
+  /* depth */
+  --shadow-pop: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-dialog: 0 24px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  --scrim: rgba(0, 0, 0, 0.62);
+  /* labels that sit on top of a photo */
+  --on-photo: rgba(12, 12, 12, 0.78);
+
+  /* type */
+  --font: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --fast: 120ms;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.45 var(--font);
+  font-feature-settings: "cv11", "ss03", "calt";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+
+::selection {
+  background: rgba(227, 168, 43, 0.35);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.01em;
+}
+
+/* ---------- focus ---------- */
+:focus {
+  outline: none;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------- buttons ---------- */
+button {
+  font: inherit;
+  color: inherit;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.primary,
+.ghost,
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--ctl-h);
+  padding: 0 11px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-hi);
+}
+.ghost {
+  background: var(--raised);
+  border-color: var(--line);
+  color: var(--fg);
+}
+.ghost:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--line-strong);
+}
+.ghost:active:not(:disabled),
+.quiet:active:not(:disabled) {
+  background: var(--active);
+}
+.ghost.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-bg);
+}
+/* no border until hovered: for dense rows of secondary actions */
+.quiet {
+  background: none;
+  color: var(--fg-2);
+}
+.quiet:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--fg);
+}
+.sm {
+  height: var(--ctl-h-sm);
+  padding: 0 8px;
+  font-size: 12px;
+}
+.danger {
+  color: var(--reject);
+}
+.ghost.danger:hover:not(:disabled),
+.quiet.danger:hover:not(:disabled) {
+  background: var(--reject-bg);
+  border-color: var(--reject);
+  color: var(--reject);
+}
+.good-btn {
+  color: var(--good);
+  border-color: color-mix(in srgb, var(--good) 55%, transparent);
+}
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 2px;
+}
+.link:hover {
+  color: var(--accent-hi);
+  text-decoration-color: currentColor;
+}
+
+/* ---------- fields ---------- */
+input:not([type]),
+input[type="text"],
+input[type="search"],
+input[type="number"],
+select,
+textarea {
+  background: var(--field);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  border-radius: var(--r-sm);
+  font: inherit;
+  transition:
+    border-color var(--fast) var(--ease),
+    background var(--fast) var(--ease);
+}
+input:not([type]),
+input[type="text"],
+input[type="search"],
+input[type="number"],
+select {
+  height: var(--ctl-h);
+  padding: 0 9px;
+}
+textarea {
+  padding: 7px 9px;
+  font: 12px/1.45 var(--mono);
+  resize: vertical;
+}
+input:not([type]):hover,
+input[type="text"]:hover,
+input[type="search"]:hover,
+input[type="number"]:hover,
+select:hover:not(:disabled),
+textarea:hover {
+  border-color: var(--line-strong);
+}
+input:not([type]):focus-visible,
+input[type="text"]:focus-visible,
+input[type="search"]:focus-visible,
+input[type="number"]:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+select {
+  appearance: none;
+  padding-right: 26px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%238c8c8c' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+}
+select[multiple] {
+  height: auto;
+  padding: 4px;
+  background-image: none;
+}
+select[multiple] option {
+  padding: 3px 6px;
+  border-radius: var(--r-xs);
+}
+select:disabled,
+input:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-xs);
+  background: var(--field);
+  cursor: pointer;
+  vertical-align: -3px;
+  transition:
+    background var(--fast) var(--ease),
+    border-color var(--fast) var(--ease);
+}
+input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+input[type="checkbox"]:checked {
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%231a1405' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.3l2.4 2.4 4.6-5.2'/%3E%3C/svg%3E")
+    center / 11px no-repeat;
+  border-color: var(--accent);
+}
+
+input[type="range"] {
+  appearance: none;
+  height: 16px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+input[type="range"]::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--fg);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  transition: transform var(--fast) var(--ease);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--fg);
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+/* ---------- small shared pieces ---------- */
+kbd {
+  display: inline-block;
+  min-width: 17px;
+  padding: 0 4px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: var(--r-xs);
+  background: var(--raised);
+  color: var(--fg-2);
+  font: 500 10.5px/15px var(--mono);
+  text-align: center;
+  white-space: nowrap;
+}
+/* a key shown inside a button: quieter, takes the button's colour */
+button kbd {
+  background: none;
+  border-color: currentColor;
+  border-bottom-width: 1px;
+  color: inherit;
+  opacity: 0.6;
+}
+code {
+  font: 11.5px var(--mono);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  padding: 1px 5px;
+  border-radius: var(--r-xs);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* segmented control */
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  gap: 1px;
+  height: var(--ctl-h);
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+.seg button {
+  background: none;
+  border: 0;
+  border-radius: var(--r-xs);
+  color: var(--muted);
+  padding: 0 9px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+.seg button:hover {
+  color: var(--fg);
+}
+.seg button.on {
+  background: var(--active);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* dialogs */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  backdrop-filter: blur(3px);
+  display: grid;
+  place-items: center;
+  z-index: 40;
+  animation: fade var(--fast) var(--ease);
+}
+.dialog {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-dialog);
+  animation: pop 160ms var(--ease);
+}
+.dialog h2,
+.dialog h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* centred placeholder for an empty or loading area */
+.blank {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  height: 100%;
+  padding: 40px 24px;
+  color: var(--muted);
+  text-align: center;
+}
+.blank .glyph {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.blank b {
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+.blank p {
+  margin: 0;
+  max-width: 420px;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  animation: spin 0.7s linear infinite;
+  flex: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+  .spinner {
+    animation-duration: 1.4s !important;
+  }
+}
+
+/* ---------- scrollbars ---------- */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3a3a transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4a4a4a;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

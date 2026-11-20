@@ -1,0 +1,39 @@
+name: Camera or file format support
+description: A camera, RAW format or file type that cullmate handles badly
+labels: [camera-support]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please do not attach private photos. If a sample file helps, link a public one, for example
+        from https://raw.pixls.us/ for your camera model.
+  - type: input
+    id: camera
+    attributes:
+      label: Camera make and model
+      placeholder: "Canon EOS R6"
+    validations:
+      required: true
+  - type: input
+    id: format
+    attributes:
+      label: File types
+      placeholder: "CR3 + JPEG"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What goes wrong?
+      description: For example RAW+JPEG not paired, wrong capture time, no thumbnail, retouch fails
+    validations:
+      required: true
+  - type: input
+    id: sample
+    attributes:
+      label: Link to a public sample file (optional)
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      render: text

@@ -1,0 +1,57 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please never attach your own photos, file names or folder paths. cullmate's logs are redacted
+        (opaque IDs only), so log excerpts are safe to paste.
+  - type: input
+    id: version
+    attributes:
+      label: cullmate version
+      description: Output of `cullmate --version`
+      placeholder: "cullmate 0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: OS, GPU and driver
+      placeholder: "Ubuntu 24.04, RTX 4070, driver 570"
+    validations:
+      required: true
+  - type: input
+    id: cameras
+    attributes:
+      label: Camera models and file types
+      placeholder: "Sony A7 IV ARW + JPEG, phone MP4"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: textarea
+    id: stats
+    attributes:
+      label: Output of `cullmate stats <catalog>` (privacy-safe counts)
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: Logs are in ~/.local/share/cullmate/logs (or $CULLMATE_HOME/logs)
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I did not include private photos, file names or paths
+          required: true
