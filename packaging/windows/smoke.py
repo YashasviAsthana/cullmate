@@ -53,7 +53,7 @@ def make_photos(folder: Path, face: str | None) -> None:
             im = Image.open(face).convert("RGB").resize((1536 + 64 * i, 1536 + 64 * i))
         else:
             im = Image.linear_gradient("L").resize((1600, 1200)).rotate(i * 40).convert("RGB")
-        im.save(folder / f"DSC {i:05d} é.JPG", quality=92, exif=ex)  # a space and an accent, as in real folders
+        im.save(folder / f"DSC {i:05d} \u00e9 \u0926\u0940.JPG", quality=92, exif=ex)  # a space and an accent, as in real folders
     (folder / "broken.ARW").write_bytes(b"not a raw file" * 1000)
 
 
@@ -63,9 +63,12 @@ def main() -> None:
     ap.add_argument("command", nargs="+")
     a = ap.parse_args()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
-        tmp = Path(t).resolve()
-        env = {**os.environ, "CULLMATE_HOME": str(tmp / "data")}
-        photos = tmp / "Goa trip ü" / "Card 1"
+        # names as real people have them: an accent, and Hindi, which no Western code page can spell
+        tmp = Path(t).resolve() / "Jos\u00e9 \u0936\u093e\u0926\u0940"
+        (tmp / "temp").mkdir(parents=True)
+        env = {**os.environ, "CULLMATE_HOME": str(tmp / "data"), "TEMP": str(tmp / "temp"), "TMP": str(tmp / "temp"),
+               "TMPDIR": str(tmp / "temp")}
+        photos = tmp / "Goa trip \u0936\u093e\u0926\u0940" / "Card 1"
         make_photos(photos, a.face)
         before = {p.name: p.read_bytes() for p in photos.iterdir()}
 

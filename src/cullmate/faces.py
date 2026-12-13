@@ -299,7 +299,7 @@ class Expressions:
 
     def __init__(self) -> None:
         models.ensure_models()
-        self._path = str(models.model_path("face_landmarker.task"))
+        self._model = models.model_path("face_landmarker.task").read_bytes()  # bytes: MediaPipe cannot open every path
         self._local = threading.local()
 
     def _landmarker(self):
@@ -309,7 +309,7 @@ class Expressions:
             from mediapipe.tasks.python import vision
 
             opts = vision.FaceLandmarkerOptions(
-                base_options=mpt.BaseOptions(model_asset_path=self._path),
+                base_options=mpt.BaseOptions(model_asset_buffer=self._model),
                 running_mode=vision.RunningMode.IMAGE,
                 num_faces=1,
                 output_face_blendshapes=True,

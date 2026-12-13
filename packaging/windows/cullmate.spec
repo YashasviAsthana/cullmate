@@ -5,7 +5,7 @@ import tomllib
 from importlib.metadata import distributions
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules, copy_metadata
+from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules, copy_metadata, get_package_paths
 from PyInstaller.utils.win32.versioninfo import (
     FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo, VarStruct, VSVersionInfo,
 )
@@ -35,6 +35,26 @@ def licence_texts() -> Path:
     return out
 
 
+# UTF-8 as the code page of the process: C libraries then open every file name (a Hindi folder, "Jos\u00e9" as user name)
+MANIFEST = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges>
+    <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+  </requestedPrivileges></security></trustInfo>
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1"><application>
+    <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+  </application></compatibility>
+  <application xmlns="urn:schemas-microsoft-com:asm.v3"><windowsSettings>
+    <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
+    <longPathAware xmlns="http://schemas.microsoft.com/SMI/2016/WindowsSettings">true</longPathAware>
+  </windowsSettings></application>
+  <dependency><dependentAssembly>
+    <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls" version="6.0.0.0" processorArchitecture="*"
+      publicKeyToken="6595b64144ccf1df" language="*"/>
+  </dependentAssembly></dependency>
+</assembly>
+"""
+
 a = Analysis(
     [str(ROOT / "packaging" / "windows" / "entry.py")],
     pathex=[str(ROOT / "src")],
@@ -45,8 +65,9 @@ a = Analysis(
         (str(licence_texts()), "."),
         *copy_metadata("cullmate"),
     ],
-    # loaded by name at run time, so PyInstaller cannot see them
-    binaries=collect_dynamic_libs("mediapipe") + collect_dynamic_libs("jpeglib"),
+    # loaded by file name at run time, so PyInstaller cannot see them
+    binaries=collect_dynamic_libs("mediapipe")
+    + [(str(f), "jpeglib/cjpeglib") for f in (Path(get_package_paths("jpeglib")[1]) / "cjpeglib").glob("*.pyd")],
     hiddenimports=collect_submodules("cullmate") + collect_submodules("jpeglib") + ["mediapipe.tasks.c"],
     excludes=["IPython", "pytest", "torch", "tensorflow", "PyInstaller", "setuptools", "pip"],
 )
@@ -60,6 +81,7 @@ exe = EXE(
     icon=str(ROOT / "packaging" / "windows" / "cullmate.ico"),
     console=True,   # the window says cullmate is running; closing it stops cullmate. Also the command line tool.
     upx=False,
+    manifest=MANIFEST,
     version=VSVersionInfo(
         ffi=FixedFileInfo(filevers=numbers, prodvers=numbers),
         kids=[

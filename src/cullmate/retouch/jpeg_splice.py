@@ -71,8 +71,14 @@ def transplant_markers(orig: bytes, new: bytes, drop_mpf: bool = True, exif: byt
 
 
 def splice(src_path: str, edited: np.ndarray, changed: np.ndarray, out_path: str, exif: bytes | None = None) -> dict:
-    orig = open(src_path, "rb").read()
-    im = jpeglib.read_dct(src_path)
+    with open(src_path, "rb") as f:
+        orig = f.read()
+    with tempfile.TemporaryDirectory() as td:
+        # jpeglib opens files by narrow C strings, which on Windows cannot spell every file name: give it a plain one
+        plain = os.path.join(td, "in.jpg")
+        with open(plain, "wb") as f:
+            f.write(orig)
+        im, out = jpeglib.read_dct(plain), jpeglib.read_dct(plain)
     sf = np.array(im.samp_factor)  # rows: Y, Cb, Cr ; columns (v, h)
     vmax, hmax = sf[:, 0].max(), sf[:, 1].max()
     mcu_h, mcu_w = 8 * vmax, 8 * hmax
@@ -83,7 +89,6 @@ def splice(src_path: str, edited: np.ndarray, changed: np.ndarray, out_path: str
     pad[:H, :W] = changed
     mcu = pad.reshape(nmy, mcu_h, nmx, mcu_w).any(axis=(1, 3))
     mcu = cv2.dilate(mcu.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
-    out = jpeglib.read_dct(src_path)
     n_blocks = 0
     # re-encode only MCU-aligned crops around each group of edits with the camera's tables and
     # sampling (blocks of an MCU-aligned crop are identical to those of a full-image encode)
