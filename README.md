@@ -9,7 +9,7 @@ exports print-ready files. Nothing is uploaded, and your originals are never mod
 
 [![Download for Windows](https://img.shields.io/badge/Download_for_Windows-cullmate--setup.exe-e3a82b?style=for-the-badge&labelColor=171717)](https://github.com/YashasviAsthana/cullmate/releases/latest/download/cullmate-setup.exe)
 
-Windows 10 and 11, free, no account. Also as a [portable zip](https://github.com/YashasviAsthana/cullmate/releases/latest/download/cullmate-windows-portable.zip).
+Windows 10 and 11, 119 MB, free, no account. Also as a [portable zip](https://github.com/YashasviAsthana/cullmate/releases/latest/download/cullmate-windows-portable.zip).
 On Linux: [one command](#linux).
 
 [![Release](https://img.shields.io/github/v/release/YashasviAsthana/cullmate?sort=semver)](https://github.com/YashasviAsthana/cullmate/releases)
