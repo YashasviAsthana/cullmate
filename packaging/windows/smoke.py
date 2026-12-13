@@ -79,7 +79,7 @@ def main() -> None:
             app = subprocess.Popen([*a.command, "app", "--no-browser", "--port", str(PORT)], env=env,
                                    stdout=console, stderr=console)
             try:
-                run(app, tmp, photos, a.face)
+                run(app, Path(a.command[0]), tmp, photos, a.face)
                 app.wait(30)
                 check("quit", app.returncode == 0, app.returncode)
             except BaseException:
@@ -112,7 +112,7 @@ def folder_dialog() -> None:
         check("folder dialog cancelled", answer.result(60) == {"path": None, "supported": True})
 
 
-def run(app: subprocess.Popen, tmp: Path, photos: Path, face: str | None) -> None:
+def run(app: subprocess.Popen, exe: Path, tmp: Path, photos: Path, face: str | None) -> None:
     t0 = time.time()
     while True:
         try:
@@ -154,9 +154,12 @@ def run(app: subprocess.Popen, tmp: Path, photos: Path, face: str | None) -> Non
     logs = (tmp / "data" / "logs" / "cullmate.log").read_text(encoding="utf-8")
     raw = [x for x in logs.splitlines() if "thumbnail failed" in x]
     check("RAW decoder", len(raw) == 1 and "LibRaw" in raw[0], raw)
-    for line in logs.splitlines():
-        if "engine ready" in line or "DirectML" in line:
-            print("      ", line)
+    gpu = [x for x in logs.splitlines() if "engine ready" in x or "DirectML" in x]
+    print("       " + "\n       ".join(gpu))
+    if sys.platform == "win32" and exe.suffix == ".exe":
+        check("DirectML is packaged", any(exe.parent.rglob("DirectML.dll")))
+        # build machines have no graphics card: then DirectML itself must have said so, not a library that is missing
+        check("GPU tried", any("on DmlExecutionProvider" in x or "DirectML is not usable" in x for x in gpu))
     check("logs hide names", "Goa" not in logs and "DSC 0" not in logs)
 
     if face:

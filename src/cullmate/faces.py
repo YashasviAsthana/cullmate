@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 
 from . import models
+from .log import redact, scrub
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +85,8 @@ class _DmlSession:
                 try:
                     return self._sess.run(names, feed)
                 except Exception as e:  # noqa: BLE001 - driver reset, out of GPU memory, unsupported operator
-                    log.warning("DirectML inference failed (%s); this model now runs on the CPU", type(e).__name__)
+                    log.warning("DirectML inference failed, this model now runs on the CPU: %s",
+                                " ".join(redact(str(e)).split())[:300])
                     self._sess = self._cpu_factory()
                     self._on_gpu = False
         return self._sess.run(names, feed)
@@ -130,10 +132,11 @@ def _session(path: str, use_gpu: bool):
         so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         try:
             # high_performance: the discrete GPU on laptops that also have an integrated one
-            sess = ort.InferenceSession(path, sess_options=so, providers=[
+            # enable_fallback=0: otherwise ONNX Runtime switches to the CPU itself and the log never says why
+            sess = ort.InferenceSession(path, sess_options=so, enable_fallback=0, providers=[
                 ("DmlExecutionProvider", {"performance_preference": "high_performance"}), "CPUExecutionProvider"])
         except Exception as e:  # noqa: BLE001 - no DirectX 12 GPU (virtual machine, very old card)
-            log.warning("DirectML is not usable here (%s); using the CPU", type(e).__name__)
+            log.warning("DirectML is not usable here, using the CPU: %s", " ".join(scrub(str(e), path).split())[:300])
             return cpu()
         return _DmlSession(sess, cpu) if "DmlExecutionProvider" in sess.get_providers() else sess
     if gpu == "CUDAExecutionProvider":
