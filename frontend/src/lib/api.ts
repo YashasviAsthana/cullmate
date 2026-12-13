@@ -303,8 +303,36 @@ export function issueText(code: string): string {
   return ISSUE_TEXT[code] ?? code;
 }
 
+/** the job of the home screen: reading, downloading models, analyzing (one at a time) */
+export interface Job {
+  running: boolean;
+  library?: string;
+  stages?: string[];
+  stage?: string;
+  step?: string;
+  done?: number;
+  total?: number;
+  photos?: number;
+  offline?: number;
+  finished?: number;
+  error?: string | null;
+}
+
+export interface HomeInfo {
+  version: string;
+  open: string | null;
+  libraries: { name: string; roots: { path: string; online: boolean }[]; photos: number; analyzed: number; used_at: number }[];
+  models_ready: boolean;
+  models_mb: number;
+  job: Job;
+}
+
 export interface CatalogInfo {
   name: string;
+  /** identifies this very library, see setLibrary */
+  key: string;
+  /** false where this account may not create symlinks (Windows without Developer Mode) */
+  links: boolean;
   roots: { id: number; path: string; online: boolean }[];
   counts: Record<string, number>;
 }
@@ -380,10 +408,19 @@ export interface RetouchSuggestions {
   learned: { photos: number; answers: number; bar: number; quiet: number };
 }
 
+/** The library this tab shows. Photo ids start at 1 in every library, so each request and image URL names it:
+ * the server refuses a tab that shows another library, and cached images of two libraries never mix. */
+let library = "";
+export const setLibrary = (key: string) => void (library = key);
+const img = (url: string) => (library ? `${url}${url.includes("?") ? "&" : "?"}lib=${library}` : url);
+
 async function j<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
-    headers: { "content-type": "application/json", "x-cullmate": "1", ...(init?.headers ?? {}) },
+    headers: {
+      "content-type": "application/json", "x-cullmate": "1",
+      ...(library ? { "x-cullmate-library": library } : {}), ...(init?.headers ?? {}),
+    },
   });
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`;
@@ -442,7 +479,20 @@ export interface ExportResult {
   print?: PrintReport;
 }
 
+const post = (body?: unknown): RequestInit => ({ method: "POST", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const lib = (name: string) => `/api/home/libraries/${encodeURIComponent(name)}`;
+
 export const api = {
+  /** only there when cullmate was started with its home screen (not with "cullmate serve") */
+  home: () => j<HomeInfo>("/api/home"),
+  job: () => j<Job>("/api/home/job"),
+  pickFolder: () => j<{ path: string | null; supported: boolean }>("/api/home/pick-folder", post()),
+  createLibrary: (name: string, roots: string[]) => j<{ name: string }>("/api/home/libraries", post({ name, roots })),
+  addRoot: (name: string, path: string) => j<{ ok: boolean }>(`${lib(name)}/roots`, post({ path })),
+  runLibrary: (name: string, analyze: boolean) => j<Job>(`${lib(name)}/run`, post({ analyze })),
+  openLibrary: (name: string) => j<{ ok: boolean }>(`${lib(name)}/open`, post()),
+  closeLibrary: () => j<{ ok: boolean }>("/api/home/close", post()),
+  quit: () => j<{ ok: boolean }>("/api/home/quit", post()),
   catalog: () => j<CatalogInfo>("/api/catalog"),
   folders: () => j<Folder[]>("/api/folders"),
   shots: async () => toRows(await j<Columns>("/api/shots")),
@@ -507,7 +557,10 @@ export const api = {
   deleteSelection: (id: number) => j<{ ok: boolean }>(`/api/selections/${id}`, { method: "DELETE" }),
   retouchStatus: () => j<{ model_ready: boolean; model_mb: number; gpu: boolean; download: { running?: boolean; done?: boolean; error?: string }; dest: string }>("/api/retouch/status"),
   retouchModel: () => j<{ ready: boolean }>("/api/retouch/model", { method: "POST" }),
-  retouchShot: (sid: number) => j<RetouchShot>(`/api/retouch/shots/${sid}`),
+  retouchShot: async (sid: number) => {
+    const r = await j<RetouchShot>(`/api/retouch/shots/${sid}`);
+    return { ...r, base: r.base ? img(r.base) : r.base };
+  },
   retouchSuggest: (sid: number) => j<RetouchSuggestions>(`/api/retouch/shots/${sid}/suggest`),
   retouchDismiss: (sid: number) => j<{ skipped: number }>(`/api/retouch/shots/${sid}/dismiss`, { method: "POST" }),
   retouchPreview: (sid: number, spec: RetouchSpec) =>
@@ -548,16 +601,16 @@ export function parseOffset(txt: string): number | null {
   return m[1] === "-" ? -v : v;
 }
 
-export const retouchImg = (key: string) => `/img/retouch/${key}.jpg`;
-export const assetOriginal = (assetId: number) => `/img/original/${assetId}`;
-export const faceUrl = (faceId: number, large = false) => `/img/face/${faceId}${large ? "?s=384" : ""}`;
+export const retouchImg = (key: string) => img(`/img/retouch/${key}.jpg`);
+export const assetOriginal = (assetId: number) => img(`/img/original/${assetId}`);
+export const faceUrl = (faceId: number, large = false) => img(`/img/face/${faceId}${large ? "?s=384" : ""}`);
 export const personLabel = (p: Person | undefined | null) => (p ? p.name || `Person ${p.id}` : "Unknown");
 
-export const thumbUrl = (s: Shot) => `/img/thumb/${s.p}`;
+export const thumbUrl = (s: Shot) => img(`/img/thumb/${s.p}`);
 /** the retouched copy of a shot, downscaled (size 0: full size); `at` busts the cache after a new save */
-export const editedUrl = (id: number, at: number, size: number) => `/img/edited/${id}?s=${size}&v=${Math.round(at)}`;
-export const previewUrl = (s: Shot) => `/img/preview/${s.p}`;
-export const originalUrl = (s: Shot) => (s.jpeg ? `/img/original/${s.p}` : `/img/preview/${s.p}`);
+export const editedUrl = (id: number, at: number, size: number) => img(`/img/edited/${id}?s=${size}&v=${Math.round(at)}`);
+export const previewUrl = (s: Shot) => img(`/img/preview/${s.p}`);
+export const originalUrl = (s: Shot) => img(s.jpeg ? `/img/original/${s.p}` : `/img/preview/${s.p}`);
 
 export function fmtTime(t: number | null): string {
   if (t == null) return "no date";

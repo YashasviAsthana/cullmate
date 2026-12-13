@@ -31,10 +31,35 @@ For an OS-level guarantee you can mount the drive read-only while culling; cullm
   filenames from every log line and traceback, so logs are safe to share for troubleshooting.
 - No outgoing network at all: a Python audit hook (`src/cullmate/netguard.py`) refuses every DNS lookup and
   every connection to a non-loopback address from the cullmate process. The only exception is the one-time,
-  checksum-pinned model download (`cullmate models`, or the model button in the retouch editor), and only on the thread
+  checksum-pinned model download (the first analysis, `cullmate models`, or the model button in the retouch editor), and only on the thread
   doing it. The hook cannot be removed once installed.
 
-## Quick start
+## The home screen
+
+Start cullmate without a command (or double-click it on Windows) and it opens its home screen in the browser.
+
+- **New library**: choose every folder of a shoot, give it a name, press Add photos. One library is one shoot.
+- **Progress**: reading, the one-time model download, the analysis, the grouping. Once reading is done, "Browse now"
+  opens the library; rate and pick while the analysis goes on, then reload when the bar says it is done.
+- **Update** looks for new and changed photos and continues an analysis that was stopped. **Add folder** adds
+  another card or drive to the same library.
+- The library name at the top left leads back to the home screen. **Quit** (or closing the cullmate window) stops
+  cullmate; everything finished so far is saved.
+
+A second start finds the running cullmate and opens it. If port 8765 is taken, the next free one is used.
+
+## Windows
+
+- The installer puts the app in `%LOCALAPPDATA%\Programs\cullmate`, for your user only. Libraries, thumbnails, models
+  and logs are in `%LOCALAPPDATA%\cullmate`; uninstalling keeps them, so delete that folder too if you want them gone.
+- The portable zip is the same app without an installer: unpack it and start `cullmate.exe`.
+- The AI models run on the graphics card through DirectML (any DirectX 12 GPU: NVIDIA, AMD, Intel). If the card or its
+  driver fails, cullmate continues on the CPU; `logs\cullmate.log` says which one is used ("engine ready on").
+- A library remembers the drive letter. If a drive comes back under another letter, its folders show as "not
+  connected": give the drive its old letter in Disk Management.
+- To build the app yourself, see [CONTRIBUTING.md](../CONTRIBUTING.md#the-windows-app).
+
+## Quick start from source
 
 ```bash
 uv sync
@@ -313,4 +338,5 @@ Videos are listed but not analyzed yet.
 
 exFAT drives cannot store symlinks or hardlinks. cullmate never writes to source drives anyway:
 selection folders are created on an internal disk and point at the originals. On Windows,
-creating symlinks requires Developer Mode (Settings > System > For developers) or admin rights.
+creating symlinks requires Developer Mode (Settings > System > For developers) or admin rights; without
+it, exports are copies by default.

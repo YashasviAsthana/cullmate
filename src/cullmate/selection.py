@@ -19,8 +19,10 @@ import os
 import re
 import shutil
 import sqlite3
+import tempfile
 import time
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
@@ -393,6 +395,18 @@ def _file_for(con: sqlite3.Connection, asset_id: int | None) -> str | None:
     return Catalog.join(r["path"], r["relpath"]) if r else None
 
 
+@lru_cache(maxsize=1)
+def links_supported() -> bool:
+    """Whether this account may create symlinks (Windows allows it only with Developer Mode or as administrator)."""
+    with tempfile.TemporaryDirectory(dir=config.data_dir(), prefix=".linktest-") as t:
+        try:
+            os.symlink(os.path.join(t, "target"), os.path.join(t, "link"))
+            return True
+        except OSError as e:
+            log.info("symlinks are not available (%s): exports default to copies", type(e).__name__)
+            return False
+
+
 def default_export_dir(cat: Catalog, name: str) -> Path:
     return config.default_export_dir(cat.name) / _slug(name, 60)
 
@@ -479,6 +493,8 @@ def export(cat: Catalog, con: sqlite3.Connection, sel_id: int, dest: str | None,
         need = sum(print_export.estimate_bytes(p) for _, _, ss in plan for p, _, _ in ss if os.path.exists(p))
         print_export.check_space(d, need * (2 if make_zip else 1))
         from .retouch import service as retouch_service
+    elif mode == "copy":
+        print_export.check_space(d, sum(os.path.getsize(p) for _, _, ss in plan for p, _, _ in ss if os.path.exists(p)))
 
     created: list[str] = []
     manifest_rows = []
@@ -529,8 +545,8 @@ def export(cat: Catalog, con: sqlite3.Connection, sel_id: int, dest: str | None,
                     os.symlink(src, target)
                 except OSError as e:
                     raise OSError(
-                        "could not create a symlink here (exFAT/FAT drives cannot hold symlinks; on Windows enable "
-                        "Developer Mode). Choose a folder on your internal disk."
+                        "could not create a symlink here. Choose copies instead, or a folder on your internal disk "
+                        "(exFAT/FAT drives cannot hold symlinks; on Windows they also need Developer Mode)."
                     ) from e
             created.append(str(rel))
             manifest_rows.append({

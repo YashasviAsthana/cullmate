@@ -11,15 +11,15 @@ body:
     id: version
     attributes:
       label: cullmate version
-      description: Output of `cullmate --version`
-      placeholder: "cullmate 0.1.0"
+      description: Shown on the home screen, or the output of `cullmate --version`
+      placeholder: "cullmate 0.2.0"
     validations:
       required: true
   - type: input
     id: system
     attributes:
       label: OS, GPU and driver
-      placeholder: "Ubuntu 24.04, RTX 4070, driver 570"
+      placeholder: "Windows 11, RTX 4070, driver 570"
     validations:
       required: true
   - type: input
@@ -46,7 +46,7 @@ body:
     id: logs
     attributes:
       label: Relevant log lines
-      description: Logs are in ~/.local/share/cullmate/logs (or $CULLMATE_HOME/logs)
+      description: Logs are in %LOCALAPPDATA%\cullmate\logs on Windows, ~/.local/share/cullmate/logs on Linux
       render: text
   - type: checkboxes
     id: privacy

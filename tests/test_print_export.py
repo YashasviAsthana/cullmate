@@ -39,7 +39,8 @@ class Lib:
         monkeypatch.setenv("CULLMATE_HOME", str(tmp / "home"))
         self.lib = tmp / "lib"
         self.lib.mkdir()
-        monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", str(self.lib.resolve()))
+        monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", "")
+        safety.protect(self.lib)
         self.cat = Catalog.create("printtest")
         self.con = db.connect(self.cat.db_path)
         self.con.execute("INSERT INTO roots(id, path) VALUES(1, ?)", (str(self.lib),))
@@ -212,6 +213,7 @@ def test_raw_export_writes_the_editor_picture_and_never_the_raw(tmp_path: Path, 
 
     lib = tmp_path / "lib"
     lib.mkdir()
-    monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", str(lib.resolve()))
+    monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", "")
+    safety.protect(lib)
     with pytest.raises(safety.UnsafeWriteError):
         rr.export_jpeg(str(raw), str(lib / "retouched" / "c.jpg"))   # not even a retouched folder

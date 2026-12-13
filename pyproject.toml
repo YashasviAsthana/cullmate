@@ -1,6 +1,6 @@
 [project]
 name = "cullmate"
-version = "0.1.0"
+version = "0.2.0"
 description = "Fully local photo culling and selection for weddings and trips: RAW+JPEG across cameras, faces, auto-cull, print export."
 readme = "README.md"
 license = "MIT"
@@ -17,6 +17,7 @@ classifiers = [
     "Environment :: GPU :: NVIDIA CUDA",
     "Environment :: Web Environment",
     "Intended Audience :: End Users/Desktop",
+    "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
@@ -30,7 +31,9 @@ dependencies = [
     "jpeglib>=1.0.2",
     "mediapipe>=1.2.3",
     "numpy>=2.5.4",
-    "onnxruntime-gpu[cuda,cudnn]>=1.32.0",
+    "onnxruntime>=1.32.0; sys_platform == 'darwin'",
+    "onnxruntime-directml>=1.24.4; sys_platform == 'win32'",
+    "onnxruntime-gpu[cuda,cudnn]>=1.32.0; sys_platform == 'linux'",
     "opencv-python-headless>=5.0.0.93",
     "piexif>=1.1.3",
     "pillow>=13.0.0",
@@ -58,4 +61,8 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+]
+# builds cullmate.exe, see packaging/windows
+exe = [
+    "pyinstaller>=6.22.3; sys_platform == 'win32'",
 ]

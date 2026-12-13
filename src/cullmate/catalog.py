@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import sqlite3
@@ -57,6 +58,16 @@ class Catalog:
 
     def connect(self) -> sqlite3.Connection:
         return db.connect(self.db_path)
+
+    def key(self) -> str:
+        """Identifies this very catalog (also after another one with the same name replaced it). Photo ids start at
+        1 in every catalog, so the browser needs this to never mix up cached images or edits of two libraries."""
+        con = self.connect()
+        try:
+            row = con.execute("SELECT value FROM meta WHERE key='created_at'").fetchone()
+        finally:
+            con.close()
+        return hashlib.sha256(f"{self.name}|{row['value'] if row else ''}".encode()).hexdigest()[:12]
 
     # -- roots -----------------------------------------------------------------------------
 

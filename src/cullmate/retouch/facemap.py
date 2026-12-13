@@ -106,7 +106,8 @@ class Landmarker:
     """MediaPipe FaceLandmarker on a square crop around a face box (one per thread)."""
 
     def __init__(self, model_path: str):
-        self.path = model_path
+        with open(model_path, "rb") as f:
+            self._model = f.read()  # bytes: MediaPipe cannot open every path on Windows
         self._local = threading.local()
 
     def _lm(self):
@@ -116,7 +117,7 @@ class Landmarker:
             from mediapipe.tasks.python import vision
 
             opts = vision.FaceLandmarkerOptions(
-                base_options=mpt.BaseOptions(model_asset_path=self.path),
+                base_options=mpt.BaseOptions(model_asset_buffer=self._model),
                 running_mode=vision.RunningMode.IMAGE,
                 num_faces=1,
                 output_face_blendshapes=True,

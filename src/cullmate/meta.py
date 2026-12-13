@@ -78,6 +78,7 @@ def read_photo_meta(path: str) -> dict:
 
 
 _FFPROBE = shutil.which("ffprobe")
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # Windows: no console flashing up per video
 
 
 def read_video_meta(path: str) -> dict:
@@ -87,7 +88,7 @@ def read_video_meta(path: str) -> dict:
     proc = subprocess.run(
         [_FFPROBE, "-v", "error", "-print_format", "json", "-show_entries",
          "format_tags=creation_time:stream=width,height", path],
-        capture_output=True, timeout=30, check=False,
+        capture_output=True, timeout=30, check=False, creationflags=_NO_WINDOW,
     )
     if proc.returncode != 0:
         return out

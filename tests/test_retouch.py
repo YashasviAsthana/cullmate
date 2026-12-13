@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 import threading
 from pathlib import Path
@@ -137,7 +138,8 @@ def test_netguard_allows_only_the_downloading_thread():
 def test_render_refuses_library_and_foreign_folders(tmp_path: Path, monkeypatch):
     lib = tmp_path / "library"
     lib.mkdir()
-    monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", str(lib.resolve()))
+    monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", "")
+    safety.protect(lib)
     with pytest.raises(PermissionError):
         service._check_dest(lib / "retouched")
     foreign = tmp_path / "someone-elses"
@@ -160,7 +162,8 @@ def test_retouched_copy_next_to_original_is_the_only_library_write(tmp_path: Pat
     (lib / "day1").mkdir(parents=True)
     orig = lib / "day1" / "DSC0001.JPG"
     orig.write_bytes(b"original")
-    monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", str(lib.resolve()))
+    monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", "")
+    safety.protect(lib)
     d = service.library_dest(str(orig))
     assert d == lib / "day1" / "retouched"
     safety.check_retouch_write(d / "DSC0001.JPG")  # allowed
@@ -346,3 +349,33 @@ def test_raw_only_shots_are_retouched_on_the_raw():
         service._shot(con, 4)
     assert service._oriented_size(con, service._shot(con, 1)) == (4000, 6000)
     assert service._key(2, {"marks": []}, raw=True) != service._key(2, {"marks": []})
+
+
+def test_library_stays_protected_under_both_its_names(tmp_path: Path, monkeypatch):
+    """A library reached through another name (a link, or a mapped network drive on Windows): the guard refuses both,
+    also when the name only starts to resolve after the library was opened."""
+    lib = tmp_path / "Library"
+    lib.mkdir()
+    alias = tmp_path / "alias"
+    monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", "")
+    safety.protect(alias)  # opened while the drive is away: the name does not lead anywhere yet
+    try:
+        alias.symlink_to(lib, target_is_directory=True)
+    except OSError:
+        pytest.skip("no symlinks here")
+    with pytest.raises(safety.UnsafeWriteError):
+        safety.check_write(alias / "x.jpg")
+    safety.protect(alias)
+    for p in (alias / "x.jpg", lib / "x.jpg", lib / "sub" / ".." / "x.jpg"):
+        with pytest.raises(safety.UnsafeWriteError):
+            safety.check_write(p)
+    safety.check_write(tmp_path / "Library 2" / "x.jpg")  # a neighbour with a longer name is not the library
+
+
+def test_library_with_a_path_separator_in_its_name_is_protected(tmp_path: Path, monkeypatch):
+    lib = tmp_path / ("Trip;10" if os.name == "nt" else "Trip 10:30")
+    lib.mkdir()
+    monkeypatch.setenv("CULLMATE_PROTECTED_ROOTS", "")
+    safety.protect(lib)
+    with pytest.raises(safety.UnsafeWriteError):
+        safety.check_write(lib / "x.jpg")

@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 
 _ENV = "CULLMATE_PROTECTED_ROOTS"
+_SEP = "\n"  # not os.pathsep: folder names may contain ":" on Linux and ";" on Windows
 RETOUCH_DIR = "retouched"
 RETOUCH_MARKER = ".cullmate-retouch.json"  # lists the files cullmate created in a retouch folder
 
@@ -28,19 +29,25 @@ def _norm(p: str | Path) -> str:
     return os.path.normcase(os.path.realpath(os.path.abspath(str(p))))
 
 
+def _forms(p: str | Path) -> set[str]:
+    """The path as written and with links resolved. On Windows a mapped drive resolves to its network address, but
+    only while it is connected, so one form alone could stop matching when a drive comes or goes."""
+    return {os.path.normcase(os.path.abspath(str(p))), _norm(p)}
+
+
 def protect(root: str | Path) -> None:
-    roots = set(filter(None, os.environ.get(_ENV, "").split(os.pathsep)))
-    roots.add(_norm(root))
-    os.environ[_ENV] = os.pathsep.join(sorted(roots))
+    roots = set(filter(None, os.environ.get(_ENV, "").split(_SEP)))
+    roots |= _forms(root)
+    os.environ[_ENV] = _SEP.join(sorted(roots))
 
 
 def protected_roots() -> list[str]:
-    return [r for r in os.environ.get(_ENV, "").split(os.pathsep) if r]
+    return [r for r in os.environ.get(_ENV, "").split(_SEP) if r]
 
 
 def is_inside(path: str | Path, root: str) -> bool:
-    p = _norm(path)
-    return p == root or p.startswith(root.rstrip(os.sep) + os.sep)
+    r = os.path.normcase(root).rstrip(os.sep) + os.sep
+    return any((p.rstrip(os.sep) + os.sep).startswith(r) for p in _forms(path))
 
 
 def check_write(path: str | Path) -> None:

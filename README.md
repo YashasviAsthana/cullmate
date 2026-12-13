@@ -7,11 +7,16 @@ trips: thousands of RAW, JPEG and video files from several cameras, spread acros
 pairs RAW+JPEG, groups people, flags weaker frames with a reason, drafts a balanced selection and
 exports print-ready files. Nothing is uploaded, and your originals are never modified.
 
+[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-cullmate--setup.exe-e3a82b?style=for-the-badge&labelColor=171717)](https://github.com/YashasviAsthana/cullmate/releases/latest/download/cullmate-setup.exe)
+
+Windows 10 and 11, free, no account. Also as a [portable zip](https://github.com/YashasviAsthana/cullmate/releases/latest/download/cullmate-windows-portable.zip).
+On Linux: [one command](#linux).
+
 [![Release](https://img.shields.io/github/v/release/YashasviAsthana/cullmate?sort=semver)](https://github.com/YashasviAsthana/cullmate/releases)
 [![CI](https://github.com/YashasviAsthana/cullmate/actions/workflows/ci.yml/badge.svg)](https://github.com/YashasviAsthana/cullmate/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/github/license/YashasviAsthana/cullmate)](LICENSE)
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https://raw.githubusercontent.com/YashasviAsthana/cullmate/main/pyproject.toml)](pyproject.toml)
-![Platform: Linux](https://img.shields.io/badge/platform-Linux-informational?logo=linux&logoColor=white)
+![Platform: Windows and Linux](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-informational)
 ![Network: none after model download](https://img.shields.io/badge/network-none%20after%20model%20download-2ea44f)
 
 ![Choose the frame: your pick on the left, every other frame of that moment on the right](docs/images/choose-frame.png)
@@ -66,21 +71,42 @@ Want an OS-level guarantee too? Mount the drive read-only while culling; cullmat
 
 ## Quick start
 
-> [!NOTE]
-> v0.1.0 supports **Linux x86_64**. An **NVIDIA GPU** is recommended (the CUDA libraries are installed
-> with the package); without one the models fall back to the CPU, which is much slower and less tested.
-> Windows support is planned.
+### Windows
 
-Install with [uv](https://docs.astral.sh/uv/) (it also fetches Python 3.12 if needed):
+1. Download **[cullmate-setup.exe](https://github.com/YashasviAsthana/cullmate/releases/latest/download/cullmate-setup.exe)**
+   and run it. It installs for your user only and needs no administrator password.
+2. cullmate opens in your browser. Choose the folders of your shoot (cards, cameras, drives) and press
+   **Add photos**.
+3. The first analysis downloads the AI models once (about 1.8 GB). After that everything runs offline.
+
+Any graphics card with DirectX 12 (NVIDIA, AMD or Intel) speeds up the analysis. Without one it runs on
+the CPU, which is much slower; you can browse and rate meanwhile. Keep the small cullmate window in the
+taskbar open while you work, and close it to stop.
+
+> [!NOTE]
+> cullmate is new and not code-signed yet, so Windows may say "Windows protected your PC": choose
+> **More info**, then **Run anyway**. To check your download first, compare it with `SHA256SUMS` on the
+> [release page](https://github.com/YashasviAsthana/cullmate/releases/latest), or run
+> `gh attestation verify cullmate-setup.exe --repo YashasviAsthana/cullmate` to prove it was built from
+> this repository.
+
+### Linux
+
+Needs x86_64 and [uv](https://docs.astral.sh/uv/) (it also fetches Python 3.12 if needed). An NVIDIA GPU is
+recommended; the CUDA libraries are installed with the package.
 
 ```bash
-uv tool install https://github.com/YashasviAsthana/cullmate/releases/download/v0.1.0/cullmate-0.1.0-py3-none-any.whl
-cullmate models     # one-time, checksum-pinned download of the local AI models (about 1.7 GB)
+uv tool install https://github.com/YashasviAsthana/cullmate/releases/download/v0.2.0/cullmate-0.2.0-py3-none-any.whl
+cullmate            # opens the home screen: choose folders, add photos, browse
 ```
 
-Then point it at a shoot:
+### Command line
+
+Everything is also a command, on both systems (on Windows, `cullmate.exe` in
+`%LOCALAPPDATA%\Programs\cullmate`):
 
 ```bash
+cullmate models                                        # download the AI models now (about 1.8 GB)
 cullmate init wedding --root "/media/me/SSD/Wedding"   # --root is repeatable: add every card and drive
 cullmate scan wedding       # incremental: rerun any time, only changed files are processed
 cullmate analyze wedding    # faces, people, eyes and smiles, sharpness, scenes, events, bursts, cull
@@ -88,7 +114,7 @@ cullmate serve wedding      # opens http://127.0.0.1:8765
 ```
 
 On a test shoot of 7,600 files from three cameras on a USB SSD, the first scan took about 2.3 minutes
-(I/O bound) and analysis ran at about 18 photos per second on an RTX 5070 Ti.
+(I/O bound) and analysis ran at about 18 photos per second on an RTX 5070 Ti (Linux).
 
 Optional: `ffprobe` (from ffmpeg) for video capture times, and `cullmate models --retouch` for the
 retouch model (LaMa, about 200 MB).
@@ -169,10 +195,10 @@ November 2026; corrections are welcome.
 | Face-aware culling (eyes, focus) | yes, within each moment | yes | yes | yes | quality scan | no |
 | Selection with people and event quotas | yes | not documented | not documented | keeper budget | no | no |
 | Writes to your library | never (only an explicit retouched copy) | XMP ratings | not documented | optional XMP | XMP and metadata | own storage |
-| Platforms | Linux | macOS, Windows | macOS, Windows | Linux, macOS, Windows | Linux, macOS, Windows | server + browser |
+| Platforms | Windows, Linux | macOS, Windows | macOS, Windows | Linux, macOS, Windows | Linux, macOS, Windows | server + browser |
 
-The commercial tools have things cullmate does not: a Lightroom round trip, editing presets, and
-Windows and macOS apps.
+The commercial tools have things cullmate does not: a Lightroom round trip, editing presets, and a
+macOS app.
 
 ## FAQ
 
@@ -191,13 +217,16 @@ through rawpy and should work, but are less tested. Reports are welcome.
 
 **Videos?** Listed and dated, not analyzed yet.
 
-**Windows or macOS?** Windows is planned (NTFS symlinks, packaging). macOS is untested.
+**Why are exports copies on my PC, not links?** Windows only lets programs create symlinks when Developer
+Mode is on (Settings, System, For developers). Without it cullmate exports copies.
+
+**macOS?** Untested. The Python package may work from source.
 
 **Can I use it commercially?** cullmate's code is MIT. The default face models are not: see below.
 
 ## Models and licences
 
-The models are not part of this repository. `cullmate models` downloads each one once from its original
+The models are not part of this repository or the installer. cullmate downloads each one once from its original
 publisher and checks it against a pinned SHA-256 checksum. Each keeps its own licence.
 
 | Model | Used for | Licence | On disk |
@@ -216,14 +245,14 @@ publisher and checks it against a pinned SHA-256 checksum. Each keeps its own li
 
 - Learn your taste from picks, swaps and quick "this or that" comparisons.
 - Coverage rules: every guest, key moments, a mix of orientations, groups and candids.
-- Windows support: NTFS symlinks, packaging, drive-letter relocation.
+- Windows: a signed installer, and finding a library again when its drive gets a new letter.
 
 See the [changelog](CHANGELOG.md) for what is in each release.
 
 ## Contributing
 
 Bug reports, camera support reports and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
-Help is especially wanted with other RAW formats, Windows, and the CPU-only path. Please never attach
+Help is especially wanted with other RAW formats, reports from Windows PCs, and the CPU-only path. Please never attach
 private photos, file names or folder paths to an issue: cullmate's logs are redacted and safe to paste.
 
 ## License

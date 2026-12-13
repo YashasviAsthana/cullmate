@@ -40,6 +40,7 @@
       target = s.target;
       name = s.name;
       exp.dest = s.default_dest;
+      if (exp.mode === "symlink" && app.catalog?.links === false) exp.mode = "copy";
     }
   });
 
@@ -528,7 +529,7 @@
         <label class="row form">Folder <input type="text" class="wide" bind:value={exp.dest} /></label>
         <label class="row form">As
           <select bind:value={exp.mode} onchange={modeChanged}>
-            <option value="symlink">Symlinks (no copies, no extra space)</option>
+            <option value="symlink" disabled={app.catalog?.links === false}>Symlinks (no copies, no extra space){app.catalog?.links === false ? ": needs Windows Developer Mode" : ""}</option>
             <option value="copy">Copies of the original files</option>
             <option value="print">For print / sharing: full-quality JPEGs</option>
           </select>

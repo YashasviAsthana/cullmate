@@ -12,6 +12,7 @@ import string
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from typing import Callable
 
 import numpy as np
 from PIL import Image
@@ -125,7 +126,7 @@ def dhash(im: Image.Image) -> int:
     return v - (1 << 63)  # fit SQLite signed 64-bit
 
 
-def embed_catalog(cat: Catalog, workers: int = 8) -> dict:
+def embed_catalog(cat: Catalog, workers: int = 8, progress: Callable[[str, int, int], None] | None = None) -> dict:
     """Embed every analyzed photo that has a cached preview. Reads only the internal-disk cache."""
     con = cat.connect()
     rows = con.execute(
@@ -159,6 +160,8 @@ def embed_catalog(cat: Catalog, workers: int = 8) -> dict:
             )
             con.commit()
             done += len(part)
+            if progress:
+                progress("scenes", done, len(jobs))
             log.info("scene embeddings %d/%d (%.0f/s)", done, len(jobs), done / (time.perf_counter() - t0))
     con.close()
     return {"embedded": done, "secs": round(time.perf_counter() - t0, 1)}

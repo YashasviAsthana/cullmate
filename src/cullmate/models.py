@@ -15,10 +15,12 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 from . import config, netguard
 
 log = logging.getLogger(__name__)
+Progress = Callable[[str, int, int], None]   # (stage, bytes done, bytes total)
 
 # Never let ML libraries phone home or fetch anything at runtime.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -109,25 +111,35 @@ def missing() -> list[Bundle]:
     return [b for b in BUNDLES if not all((models_dir() / f).exists() for f in b.files.values())]
 
 
-def _fetch(url: str, dest: Path, sha256: str, label: str) -> None:
-    tmp = dest.with_name(f".{dest.name}.download")
+def _download(url: str, tmp: Path, sha256: str, label: str, progress: Progress | None) -> None:
+    """Fetch `url` into `tmp` and verify it; a file that does not match its pinned checksum is deleted."""
     req = urllib.request.Request(url, headers={"User-Agent": "cullmate-model-fetch"})
     with netguard.allow_downloads(), urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
-        shutil.copyfileobj(r, f, length=1 << 20)
+        total, done = int(r.headers.get("Content-Length") or 0), 0
+        while block := r.read(1 << 20):
+            f.write(block)
+            done += len(block)
+            if progress:
+                progress("download", done, total)
     if _sha256(tmp) != sha256:
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"checksum mismatch for {label}: refusing to use it")
+
+
+def _fetch(url: str, dest: Path, sha256: str, label: str, progress: Progress | None = None) -> None:
+    tmp = dest.with_name(f".{dest.name}.download")
+    _download(url, tmp, sha256, label, progress)
     os.replace(tmp, dest)
 
 
-def ensure_fileset(name: str) -> None:
+def ensure_fileset(name: str, progress: Progress | None = None) -> None:
     fs = next(f for f in FILESETS if f.name == name)
     for remote, (local, sha) in fs.files.items():
         dest = models_dir() / local
         if dest.exists():
             continue
         log.info("downloading model file %s/%s (one time)", fs.name, remote)
-        _fetch(f"{fs.base_url}/{remote}", dest, sha, f"{fs.name}/{remote}")
+        _fetch(f"{fs.base_url}/{remote}", dest, sha, f"{fs.name}/{remote}", progress)
     log.debug("model fileset %s ready (%s)", fs.name, fs.license_note)
 
 
@@ -136,17 +148,11 @@ def fileset_missing(name: str) -> bool:
     return not all((models_dir() / local).exists() for local, _ in fs.files.values())
 
 
-def ensure_models() -> None:
+def ensure_models(progress: Progress | None = None) -> None:
     for b in missing():
         tmp = models_dir() / f".{b.name}.download"
         log.info("downloading model bundle %s (one time)", b.name)
-        req = urllib.request.Request(b.url, headers={"User-Agent": "cullmate-model-fetch"})
-        with netguard.allow_downloads(), urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
-            shutil.copyfileobj(r, f, length=1 << 20)
-        got = _sha256(tmp)
-        if got != b.sha256:
-            tmp.unlink(missing_ok=True)
-            raise RuntimeError(f"checksum mismatch for {b.name}: refusing to use it")
+        _download(b.url, tmp, b.sha256, b.name, progress)
         if "" in b.files:
             os.replace(tmp, models_dir() / b.files[""])
         else:

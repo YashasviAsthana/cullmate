@@ -7,6 +7,26 @@ All notable changes to cullmate are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+### Added
+
+- Windows app for Windows 10 and 11: `cullmate-setup.exe` and a portable zip. CI builds, installs and drives it on
+  Windows.
+- Home screen: choose folders with the system's folder dialog, follow the progress, switch between libraries, add
+  folders, update, quit. It opens when cullmate starts without a command (before, that printed the help). You can
+  browse and rate while the analysis runs.
+- GPU support for NVIDIA, AMD and Intel on Windows through DirectML, with the CPU as fallback.
+- Exports default to copies where the system does not allow symlinks, and check the free space first.
+
+### Fixed
+
+- Pages of two libraries opened one after the other on the same address could show each other's cached thumbnails. A
+  tab that still shows another library can no longer read from or write to the open one.
+- The guard that keeps originals read-only missed a library folder with ":" in its name (";" on Windows), and now
+  also recognizes a library that is reached under two names, such as a mapped network drive.
+- `cullmate serve` says so when its port is in use, and the browser no longer opens before the server is ready.
+
 ## [0.1.0] - 2026-11-20
 
 First public release.
@@ -43,5 +63,6 @@ First public release.
 - UI bound to 127.0.0.1 with Host header checks, cross-site write protection and a strict CSP.
 - Redacted logs: opaque IDs, no library paths or media file names.
 
-[Unreleased]: https://github.com/YashasviAsthana/cullmate/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/YashasviAsthana/cullmate/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/YashasviAsthana/cullmate/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/YashasviAsthana/cullmate/releases/tag/v0.1.0
