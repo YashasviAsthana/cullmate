@@ -217,9 +217,9 @@ def _fingerprint(con: sqlite3.Connection, roots: dict[int, str], rep: ScanReport
             if qfp:
                 con.execute("UPDATE files SET qfp=? WHERE id=?", (qfp, fid))
             done += 1
+            progress("fingerprint", done, total)
             if done % 500 == 0 or done == total:
                 con.commit()
-                progress("fingerprint", done, total)
                 log.debug("fingerprint progress %d/%d", done, total)
     con.commit()
 
@@ -318,9 +318,9 @@ def _metadata(con: sqlite3.Connection, roots: dict[int, str], workers: int, rep:
                     f"UPDATE assets SET {', '.join(f'{c}=?' for c in present)}, meta_state=1 WHERE id=?",
                     (*[meta[c] for c in present], aid),
                 )
+            progress("metadata", done, total)
             if done % 500 == 0 or done == total:
                 con.commit()
-                progress("metadata", done, total)
                 log.debug("metadata progress %d/%d", done, total)
     con.commit()
 
@@ -511,10 +511,10 @@ def _thumbnails(cat: Catalog, con: sqlite3.Connection, roots: dict[int, str], wo
                 rep.thumbs_failed += 1
                 con.execute("UPDATE assets SET thumb_state=2 WHERE id=?", (aid,))
                 log.warning("thumbnail failed for asset %d: %s", aid, err)
+            progress("thumbnails", done, total)
             if done % 250 == 0 or done == total:
                 con.commit()
                 rate = done / max(time.perf_counter() - t0, 1e-6)
-                progress("thumbnails", done, total)
                 log.info("thumbnails %d/%d (%.1f/s)", done, total, rate)
     con.commit()
     log.info("thumbnail sources: %s; slowest single job %.2fs", dict(src_counts), slow)
@@ -526,7 +526,7 @@ def _thumbnails(cat: Catalog, con: sqlite3.Connection, roots: dict[int, str], wo
 def scan(cat: Catalog, workers: int | None = None, progress: Progress | None = None,
          thumbnails: bool = True) -> ScanReport:
     progress = progress or _noop
-    workers = workers or max(2, (os.cpu_count() or 4) - 2)
+    workers = min(workers or max(2, (os.cpu_count() or 4) - 2), 60)  # Windows allows 61 at most
     rep = ScanReport()
     con = cat.connect()
     scan_id = int(time.time() * 1000)

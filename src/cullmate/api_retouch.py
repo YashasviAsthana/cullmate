@@ -60,9 +60,9 @@ def register(app: FastAPI, cat: Catalog, db: Callable[[], ContextManager[sqlite3
 
     def gpu() -> bool:
         try:
-            import onnxruntime as ort
+            from .faces import gpu_provider
 
-            return "CUDAExecutionProvider" in ort.get_available_providers()
+            return gpu_provider() is not None
         except Exception:  # noqa: BLE001
             return False
 

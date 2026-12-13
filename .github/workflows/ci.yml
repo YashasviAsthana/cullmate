@@ -19,9 +19,12 @@ jobs:
       - name: Install
         run: uv sync --locked
       - name: Lint (errors only)
-        run: uvx ruff check src tests --select E9,F,I001
+        run: uvx ruff check src tests packaging --select E9,F,I001
       - name: Tests
         run: uv run pytest -q
+
+  windows:
+    uses: ./.github/workflows/windows.yml
 
   frontend:
     runs-on: ubuntu-latest

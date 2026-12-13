@@ -64,7 +64,7 @@ class PrivacyFormatter(logging.Formatter):
 _configured = False
 
 
-def setup_logging(log_dir: Path, verbose: bool = False) -> None:
+def setup_logging(log_dir: Path, verbose: bool = False, quiet: bool = False) -> None:
     global _configured
     if _configured:
         return
@@ -83,7 +83,7 @@ def setup_logging(log_dir: Path, verbose: bool = False) -> None:
     root.addHandler(fh)
 
     ch = logging.StreamHandler(sys.stderr)
-    ch.setLevel(logging.DEBUG if verbose else logging.INFO)
+    ch.setLevel(logging.DEBUG if verbose else logging.WARNING if quiet else logging.INFO)
     ch.setFormatter(fmt)
     root.addHandler(ch)
 

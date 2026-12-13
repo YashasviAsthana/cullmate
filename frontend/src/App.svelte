@@ -1,7 +1,9 @@
 <script lang="ts">
   import ChooseView from "./lib/ChooseView.svelte";
   import Grid from "./lib/Grid.svelte";
+  import Home from "./lib/Home.svelte";
   import Icon from "./lib/Icon.svelte";
+  import JobBanner from "./lib/JobBanner.svelte";
   import Loupe from "./lib/Loupe.svelte";
   import PeopleView from "./lib/PeopleView.svelte";
   import RetouchEditor from "./lib/RetouchEditor.svelte";
@@ -10,7 +12,7 @@
   import TopBar from "./lib/TopBar.svelte";
   import { app } from "./lib/state.svelte";
 
-  app.load();
+  app.boot();
   if (location.hash === "#people") app.mode = "people";
   if (location.hash === "#selections") app.mode = "selections";
   // remember which photo the cursor is on, so filter changes can stay on it
@@ -118,8 +120,10 @@
     }
   }
 
+  const atHome = $derived(!!app.home && !app.home.open);
+
   function onKey(e: KeyboardEvent) {
-    if (app.modalOpen || app.choose) return;
+    if (atHome || app.modalOpen || app.choose) return;
     const t = e.target as HTMLElement | null;
     if (typing(t)) {
       if (e.key === "Escape") t?.blur();
@@ -210,8 +214,12 @@
   {#key app.retouchId}<RetouchEditor sid={app.retouchId} />{/key}
 {/if}
 
+{#if atHome}
+  <Home />
+{:else}
 <div class="shell">
   <TopBar />
+  {#if app.home}<JobBanner />{/if}
   {#if offlineRoots && !offlineDismissed}
     <div class="offline" role="status">
       <Icon name="alert" size={15} />
@@ -258,6 +266,8 @@
     </main>
   </div>
 </div>
+
+{/if}
 
 {#if app.loupe}<Loupe />{/if}
 {#if app.choose}<ChooseView />{/if}
@@ -310,8 +320,12 @@
     grid-template-rows: auto 1fr;
     height: 100vh;
   }
-  .shell:has(> .offline) {
+  .shell:has(> .offline),
+  .shell:has(> :global(.jobbar)) {
     grid-template-rows: auto auto 1fr;
+  }
+  .shell:has(> .offline):has(> :global(.jobbar)) {
+    grid-template-rows: auto auto auto 1fr;
   }
   .offline {
     display: flex;

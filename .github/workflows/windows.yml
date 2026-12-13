@@ -1,0 +1,81 @@
+name: Windows app
+
+# Builds cullmate.exe, the installer and the portable zip, and tests the installed app on real Windows.
+# Called by CI (every pull request) and by the release.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CULLMATE_MODELS: ${{ github.workspace }}\.models
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the UI
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked --group exe
+      - name: Tests
+        run: uv run --no-sync pytest -q
+
+      - name: Build cullmate.exe
+        run: uv run --no-sync pyinstaller --noconfirm --log-level WARN packaging/windows/cullmate.spec
+      - name: Build the installer and the portable zip
+        shell: pwsh
+        run: |
+          $v = uv version --short
+          $find = { Get-ChildItem "C:\Program Files*\Inno Setup *\ISCC.exe" | Select-Object -First 1 }
+          if (!(& $find)) { choco install innosetup -y --no-progress | Out-Null }
+          & (& $find).FullName /Qp "/DVersion=$v" packaging\windows\cullmate.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Push-Location dist; 7z a -tzip -mx=9 -bso0 cullmate-windows-portable.zip cullmate; Pop-Location
+          Get-ChildItem dist -File | ForEach-Object { "{0}  {1:n0} MB" -f $_.Name, ($_.Length / 1MB) }
+
+      - name: Install it silently
+        shell: pwsh
+        run: |
+          Start-Process dist\cullmate-setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER" -Wait
+          if (!(Test-Path "$env:LOCALAPPDATA\Programs\cullmate\cullmate.exe")) { throw "not installed" }
+      - uses: actions/cache@v6
+        with:
+          path: .models
+          key: models-${{ hashFiles('src/cullmate/models.py') }}
+      - name: Use the installed app (add photos, analyze, export, retouch, quit)
+        shell: bash
+        run: |
+          # NASA portrait of Eileen Collins, public domain
+          curl -sSfL -o face.png https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/astronaut.png
+          echo "88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5  face.png" | sha256sum -c
+          uv run --no-sync python packaging/windows/smoke.py --face face.png -- "$(cygpath -m "$LOCALAPPDATA")/Programs/cullmate/cullmate.exe"
+      - name: Uninstall
+        shell: pwsh
+        run: |
+          Start-Process "$env:LOCALAPPDATA\Programs\cullmate\unins000.exe" "/VERYSILENT" -Wait
+          Start-Sleep 5
+          if (Test-Path "$env:LOCALAPPDATA\Programs\cullmate\cullmate.exe") { throw "still installed" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            dist/cullmate-setup.exe
+            dist/cullmate-windows-portable.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

@@ -1,4 +1,4 @@
-import { api, editedUrl, issueLabel, originalUrl, previewUrl, thumbUrl, type Camera, type CatalogInfo, type CullSummary, type EventInfo, type Folder, type ItemsBody, type Person, type SelectionDetail, type SelectionSummary, type Shot, type Upgrade } from "./api";
+import { api, editedUrl, issueLabel, originalUrl, previewUrl, setLibrary, thumbUrl, type Camera, type CatalogInfo, type CullSummary, type HomeInfo, type EventInfo, type Folder, type ItemsBody, type Person, type SelectionDetail, type SelectionSummary, type Shot, type Upgrade } from "./api";
 
 export type FlagFilter = "all" | "notrejected" | "picks" | "unflagged" | "rejects";
 export type KindFilter = "photo" | "video" | "all";
@@ -320,6 +320,16 @@ class AppState {
 
   // -- lifecycle -------------------------------------------------------------------------
 
+  /** the home screen data; null when cullmate was started for one library ("cullmate serve") */
+  home = $state<HomeInfo | null>(null);
+
+  /** Show the open library, or the home screen when there is none. */
+  async boot(): Promise<void> {
+    this.home = await api.home().catch(() => null);
+    if (this.home && !this.home.open) this.loading = false;
+    else await this.load();
+  }
+
   async load(): Promise<void> {
     this.loading = true;
     try {
@@ -328,6 +338,7 @@ class AppState {
         api.catalog(), api.folders(), api.shots(), api.people(), api.events(), api.cameras(), api.selections(),
         api.cull().catch(() => null), api.edits().catch(() => []),
       ]);
+      setLibrary(catalog.key);
       this.edits = new Map(edits.map((e) => [e.shot_id, e.at]));
       this.cullSummary = cull;
       this.catalog = catalog;
@@ -337,7 +348,7 @@ class AppState {
       this.events = events;
       this.cameras = cameras;
       this.selections = selections;
-      const last = loadPref<number | null>("activeSel", null);
+      const last = loadPref<number | null>(`activeSel.${catalog.key}`, null);
       if (last != null && selections.some((x) => x.id === last)) this.openSelection(last);
       console.info(`[cullmate] loaded ${shots.length} shots, ${folders.length} folders in ${Math.round(performance.now() - t0)}ms`);
     } catch (e) {
@@ -723,13 +734,13 @@ class AppState {
     if (id == null) {
       this.activeSel = null;
       this.reviewSel = false;
-      savePref("activeSel", null);
+      savePref(`activeSel.${this.catalog?.key}`, null);
       return;
     }
     const d = await this.runBusy("Open selection", () => api.getSelection(id));
     if (d) {
       this.activeSel = d;
-      savePref("activeSel", id);
+      savePref(`activeSel.${this.catalog?.key}`, id);
     }
   }
 

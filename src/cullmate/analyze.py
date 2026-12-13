@@ -14,6 +14,7 @@ import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from typing import Callable
 
 import cv2
 import numpy as np
@@ -116,7 +117,8 @@ def _replace_faces(con, sid: int, rows: list[tuple]) -> list[int]:
     return ids
 
 
-def analyze(cat: Catalog, workers: int = 12, limit: int | None = None, retry_failed: bool = False) -> AnalyzeReport:
+def analyze(cat: Catalog, workers: int = 12, limit: int | None = None, retry_failed: bool = False,
+            progress: Callable[[str, int, int], None] | None = None) -> AnalyzeReport:
     rep = AnalyzeReport()
     t_start = time.perf_counter()
     roots = {rid: p for rid, p in cat.roots()}
@@ -199,8 +201,9 @@ def analyze(cat: Catalog, workers: int = 12, limit: int | None = None, retry_fai
                 con.execute("INSERT OR REPLACE INTO shot_extra(shot_id, v, contrast) VALUES(?,?,?)",
                             (sid, FX_VERSION, q["contrast"]))
                 log.debug("shot %d: %d faces in %.0fms", sid, len(faces), res["secs"] * 1000)
-            if done % 100 == 0 or done == rep.pending:
-                con.commit()
+            if progress:
+                progress("analyze", done, rep.pending)
+            con.commit()  # per photo: the write lock must stay free for someone browsing meanwhile (WAL: cheap)
             if time.perf_counter() - last_log > 10 or done == rep.pending:
                 last_log = time.perf_counter()
                 el = time.perf_counter() - t_start

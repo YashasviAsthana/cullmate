@@ -1,0 +1,79 @@
+# PyInstaller recipe for the Windows app (one folder, not one file: it starts faster and is flagged by
+# antivirus tools far less often). Run from the repository root after building the UI:
+#   uv run --group exe pyinstaller --noconfirm packaging/windows/cullmate.spec
+import tomllib
+from importlib.metadata import distributions
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules, copy_metadata
+from PyInstaller.utils.win32.versioninfo import (
+    FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo, VarStruct, VSVersionInfo,
+)
+
+ROOT = Path(SPECPATH).parents[1]
+PKG = ROOT / "src" / "cullmate"
+version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+numbers = (*map(int, version.split(".")), 0)
+if not (PKG / "web" / "index.html").exists():
+    raise SystemExit("build the UI first: cd frontend && npm ci && npm run build")
+
+
+def licence_texts() -> Path:
+    """One file with the licence of every Python package in the build environment, to ship with the app."""
+    out = Path(workpath) / "THIRD-PARTY-LICENSES.txt"
+    parts = []
+    for d in sorted(distributions(), key=lambda d: d.metadata["Name"].lower()):
+        name = d.metadata["Name"]
+        if name == "cullmate":
+            continue
+        kind = d.metadata.get("License-Expression") or (d.metadata.get("License") or "see below").splitlines()[0][:100]
+        texts = [f for f in d.files or [] if f.name.upper().startswith(("LICEN", "COPYING", "NOTICE", "THIRDPARTY"))]
+        body = "\n\n".join(f.locate().read_text(encoding="utf-8", errors="replace").strip() for f in texts if f.locate().is_file())
+        parts.append(f"{'=' * 90}\n{name} {d.version} ({kind})\n\n{body}\n")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(parts), encoding="utf-8")
+    return out
+
+
+a = Analysis(
+    [str(ROOT / "packaging" / "windows" / "entry.py")],
+    pathex=[str(ROOT / "src")],
+    datas=[
+        (str(PKG / "web"), "cullmate/web"),
+        (str(PKG / "retouch" / "data"), "cullmate/retouch/data"),
+        (str(ROOT / "LICENSE"), "."),
+        (str(licence_texts()), "."),
+        *copy_metadata("cullmate"),
+    ],
+    # loaded by name at run time, so PyInstaller cannot see them
+    binaries=collect_dynamic_libs("mediapipe") + collect_dynamic_libs("jpeglib"),
+    hiddenimports=collect_submodules("cullmate") + collect_submodules("jpeglib") + ["mediapipe.tasks.c"],
+    excludes=["IPython", "pytest", "torch", "tensorflow", "PyInstaller", "setuptools", "pip"],
+)
+# OpenCV's video decoder (27 MB): cullmate never opens videos with it
+a.binaries = [b for b in a.binaries if "opencv_videoio_ffmpeg" not in b[0]]
+pyz = PYZ(a.pure)
+exe = EXE(
+    pyz, a.scripts, [],
+    exclude_binaries=True,
+    name="cullmate",
+    icon=str(ROOT / "packaging" / "windows" / "cullmate.ico"),
+    console=True,   # the window says cullmate is running; closing it stops cullmate. Also the command line tool.
+    upx=False,
+    version=VSVersionInfo(
+        ffi=FixedFileInfo(filevers=numbers, prodvers=numbers),
+        kids=[
+            StringFileInfo([StringTable("040904B0", [
+                StringStruct("CompanyName", "cullmate"),
+                StringStruct("FileDescription", "cullmate"),
+                StringStruct("FileVersion", version),
+                StringStruct("ProductName", "cullmate"),
+                StringStruct("ProductVersion", version),
+                StringStruct("LegalCopyright", "MIT License"),
+                StringStruct("OriginalFilename", "cullmate.exe"),
+            ])]),
+            VarFileInfo([VarStruct("Translation", [1033, 1200])]),
+        ],
+    ),
+)
+coll = COLLECT(exe, a.binaries, a.datas, name="cullmate", upx=False)

@@ -6,7 +6,6 @@ import argparse
 import json
 import logging
 import sys
-import webbrowser
 
 from . import __version__, config
 from .catalog import Catalog
@@ -162,19 +161,24 @@ def _cmd_stats(a: argparse.Namespace) -> int:
 
 
 def _cmd_serve(a: argparse.Namespace) -> int:
-    import uvicorn
-
+    from .home import listen, serve
     from .server import create_app
 
-    cat = Catalog.open(a.catalog)
-    app = create_app(cat)
-    url = f"http://127.0.0.1:{a.port}/"
-    log.info("serving catalog on %s (local only)", url)
-    if not a.no_browser:
-        webbrowser.open(url)
-    # log_config=None keeps uvicorn on our root handlers, so its messages are redacted too.
-    uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning", access_log=False, log_config=None)
+    app = create_app(Catalog.open(a.catalog))
+    try:
+        sock = listen(a.port)
+    except OSError:
+        log.error("port %d is in use; choose another one with --port", a.port)
+        return 2
+    log.info("serving catalog on http://127.0.0.1:%d/ (local only)", a.port)
+    serve(app, sock, browser=not a.no_browser)
     return 0
+
+
+def _cmd_app(a: argparse.Namespace) -> int:
+    from .home import run
+
+    return run(a.port, browser=not a.no_browser)
 
 
 def _cmd_list(_a: argparse.Namespace) -> int:
@@ -184,10 +188,17 @@ def _cmd_list(_a: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="cullmate", description="Local photo aggregator and selection helper")
+    p = argparse.ArgumentParser(prog="cullmate", description="Local photo aggregator and selection helper",
+                                epilog="Without a command, cullmate opens its home screen in the browser.")
     p.add_argument("-v", "--verbose", action="store_true", help="debug logging on the console")
     p.add_argument("-V", "--version", action="version", version=f"cullmate {__version__}")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    p.set_defaults(fn=_cmd_app, port=config.DEFAULT_PORT, no_browser=False)
+    sub = p.add_subparsers(dest="cmd")
+
+    s = sub.add_parser("app", help="open the home screen: libraries, adding photos, analysis (the default)")
+    s.add_argument("--port", type=int, default=config.DEFAULT_PORT)
+    s.add_argument("--no-browser", action="store_true")
+    s.set_defaults(fn=_cmd_app)
 
     s = sub.add_parser("init", help="create a catalog")
     s.add_argument("catalog")
@@ -242,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=_cmd_list)
 
     a = p.parse_args(argv)
-    setup_logging(config.data_dir() / "logs", verbose=a.verbose)
+    setup_logging(config.data_dir() / "logs", verbose=a.verbose, quiet=a.fn is _cmd_app)
     # No outgoing network from this process, ever, except checksum-pinned model downloads.
     from . import netguard
 

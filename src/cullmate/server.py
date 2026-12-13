@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import mimetypes
 import os
 import sqlite3
 import subprocess
@@ -20,7 +21,16 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import api_cull, api_events, api_people, api_retouch, api_selection, config, cull
+from . import (
+    api_cull,
+    api_events,
+    api_people,
+    api_retouch,
+    api_selection,
+    config,
+    cull,
+    selection,
+)
 from .catalog import Catalog
 from .media import thumb_job
 
@@ -32,6 +42,10 @@ CSP = (
     "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; "
     "script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'"
 )
+# Windows takes these from the registry, where another program may have set .js to text/plain; the browser then
+# refuses to run the UI (we send nosniff) and the page stays blank.
+for _ext, _type in ((".js", "text/javascript"), (".css", "text/css"), (".svg", "image/svg+xml"), (".woff2", "font/woff2")):
+    mimetypes.add_type(_type, _ext)
 FOLDER_ROLES = {"auto", "event", "camera", "person", "none", "ignore"}
 
 
@@ -58,7 +72,8 @@ def _display_name(first_file: dict[int, str], r) -> str:
     return j or w or o or ""
 
 
-def create_app(cat: Catalog) -> FastAPI:
+def secure_app() -> FastAPI:
+    """A FastAPI app with the rules every cullmate page follows: local host names only, no cross-site writes, CSP."""
     app = FastAPI(title="cullmate", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
@@ -76,6 +91,22 @@ def create_app(cat: Catalog) -> FastAPI:
         if request.url.path.startswith("/api/") and dt > 200:
             log.info("slow request %s %s %.0fms", request.method, request.url.path, dt)
         return resp
+
+    return app
+
+
+def mount_ui(app: FastAPI) -> None:
+    """Serve the built UI on /. Call last: it answers every path that has no route."""
+    if (WEB_DIR / "index.html").exists():
+        app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+    else:
+        @app.get("/")
+        def no_ui():
+            return Response("UI not built. Run: cd frontend && npm install && npm run build", media_type="text/plain")
+
+
+def create_app(cat: Catalog) -> FastAPI:
+    app = secure_app()
 
     @contextmanager
     def db() -> Iterator[sqlite3.Connection]:
@@ -110,6 +141,8 @@ def create_app(cat: Catalog) -> FastAPI:
             q = lambda sql: con.execute(sql).fetchone()[0]  # noqa: E731
             return {
                 "name": cat.name,
+                "key": cat.key(),
+                "links": selection.links_supported(),
                 "roots": [{"id": rid, "path": p, "online": Path(p).is_dir()} for rid, p in cat.roots()],
                 "counts": {
                     "files": q("SELECT COUNT(*) FROM files WHERE missing=0"),
@@ -360,13 +393,5 @@ def create_app(cat: Catalog) -> FastAPI:
             raise HTTPException(404, "original is offline")
         return FileResponse(src, media_type="image/jpeg")
 
-    # -- UI --------------------------------------------------------------------------------
-
-    if (WEB_DIR / "index.html").exists():
-        app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
-    else:
-        @app.get("/")
-        def no_ui():
-            return Response("UI not built. Run: cd frontend && npm install && npm run build", media_type="text/plain")
-
+    mount_ui(app)
     return app

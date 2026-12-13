@@ -14,6 +14,10 @@
     app.flash("Event split at this photo");
   }
 
+  async function home() {
+    if (await app.runBusy("Close library", () => api.closeLibrary())) location.href = "/";
+  }
+
   async function joinNext(id: number) {
     await app.runBusy("Merge events", () => api.joinNext(id));
     await app.reloadOrganize();
@@ -43,7 +47,13 @@
         <path d="M14.800 13.200l3 3 5.200-5.900" fill="none" stroke="var(--accent)" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
       <span class="word">cullmate</span>
-      {#if app.catalog?.name}<span class="cat" title="Catalog">{app.catalog.name}</span>{/if}
+      {#if app.catalog?.name}
+        {#if app.home}
+          <button class="cat" onclick={home} title="Back to your libraries: switch, add photos, quit"><Icon name="back" size={11} /> {app.catalog.name}</button>
+        {:else}
+          <span class="cat" title="Catalog">{app.catalog.name}</span>
+        {/if}
+      {/if}
     </div>
     <div class="tabs" role="tablist">
       <button role="tab" aria-selected={app.mode === "grid"} class:on={app.mode === "grid"} onclick={() => (app.mode = "grid")}>
@@ -262,6 +272,17 @@
     font-weight: 650;
     font-size: 15px;
     letter-spacing: -0.02em;
+  }
+  button.cat {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: none;
+    cursor: pointer;
+  }
+  button.cat:hover {
+    color: var(--fg);
+    border-color: var(--line-strong);
   }
   .cat {
     color: var(--muted);

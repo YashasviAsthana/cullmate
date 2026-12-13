@@ -61,6 +61,44 @@ class Face:
 _dlls_loaded = False
 
 
+def gpu_provider() -> str | None:
+    """The GPU backend of the installed ONNX Runtime: CUDA (Linux) or DirectML (Windows, any DirectX 12 GPU)."""
+    import onnxruntime as ort
+
+    have = ort.get_available_providers()
+    return next((p for p in ("CUDAExecutionProvider", "DmlExecutionProvider") if p in have), None)
+
+
+class _DmlSession:
+    """A DirectML session: one run at a time (DirectML does not allow concurrent runs on a session), and a
+    permanent switch to the CPU if the GPU or its driver fails, so a long analysis never dies half way."""
+
+    def __init__(self, sess, cpu_factory):
+        self._sess, self._cpu_factory = sess, cpu_factory
+        self._lock = threading.Lock()
+        self._on_gpu = True
+
+    def run(self, names, feed):
+        with self._lock:
+            if self._on_gpu:
+                try:
+                    return self._sess.run(names, feed)
+                except Exception as e:  # noqa: BLE001 - driver reset, out of GPU memory, unsupported operator
+                    log.warning("DirectML inference failed (%s); this model now runs on the CPU", type(e).__name__)
+                    self._sess = self._cpu_factory()
+                    self._on_gpu = False
+        return self._sess.run(names, feed)
+
+    def get_inputs(self):
+        return self._sess.get_inputs()
+
+    def get_outputs(self):
+        return self._sess.get_outputs()
+
+    def get_providers(self):
+        return self._sess.get_providers()
+
+
 def _session(path: str, use_gpu: bool):
     global _dlls_loaded
     import onnxruntime as ort
@@ -69,19 +107,39 @@ def _session(path: str, use_gpu: bool):
         ort.disable_telemetry_events()
     except Exception:  # noqa: BLE001 - not present on every build
         pass
-    if use_gpu and not _dlls_loaded:
+    gpu = gpu_provider() if use_gpu else None
+    if gpu == "CUDAExecutionProvider" and not _dlls_loaded:
         try:
             ort.preload_dlls()  # CUDA/cuDNN from the nvidia-* pip wheels
         except Exception as e:  # noqa: BLE001
             log.warning("could not preload CUDA libraries: %s", type(e).__name__)
         _dlls_loaded = True
-    so = ort.SessionOptions()
-    so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    so.log_severity_level = 3
-    providers: list = ["CPUExecutionProvider"]
-    if use_gpu and "CUDAExecutionProvider" in ort.get_available_providers():
-        providers.insert(0, ("CUDAExecutionProvider", {"device_id": 0, "cudnn_conv_algo_search": "HEURISTIC"}))
-    return ort.InferenceSession(path, sess_options=so, providers=providers)
+
+    def options():
+        so = ort.SessionOptions()
+        so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+        so.log_severity_level = 3
+        return so
+
+    def cpu():
+        return ort.InferenceSession(path, sess_options=options(), providers=["CPUExecutionProvider"])
+
+    if gpu == "DmlExecutionProvider":
+        so = options()
+        so.enable_mem_pattern = False  # both required by DirectML
+        so.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        try:
+            # high_performance: the discrete GPU on laptops that also have an integrated one
+            sess = ort.InferenceSession(path, sess_options=so, providers=[
+                ("DmlExecutionProvider", {"performance_preference": "high_performance"}), "CPUExecutionProvider"])
+        except Exception as e:  # noqa: BLE001 - no DirectX 12 GPU (virtual machine, very old card)
+            log.warning("DirectML is not usable here (%s); using the CPU", type(e).__name__)
+            return cpu()
+        return _DmlSession(sess, cpu) if "DmlExecutionProvider" in sess.get_providers() else sess
+    if gpu == "CUDAExecutionProvider":
+        cuda = ("CUDAExecutionProvider", {"device_id": 0, "cudnn_conv_algo_search": "HEURISTIC"})
+        return ort.InferenceSession(path, sess_options=options(), providers=[cuda, "CPUExecutionProvider"])
+    return cpu()
 
 
 make_session = _session

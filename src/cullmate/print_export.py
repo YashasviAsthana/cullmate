@@ -62,10 +62,10 @@ def check_space(d: Path, need: int) -> None:
     while not p.exists() and p != p.parent:
         p = p.parent
     free = shutil.disk_usage(p).free
-    log.info("print export: needs about %.1f GB, %.1f GB free", need / 1e9, free / 1e9)
+    log.info("export: needs about %.1f GB, %.1f GB free", need / 1e9, free / 1e9)
     if free < need * 1.05 + 200_000_000:
-        raise OSError(f"not enough free space for the print export: it needs about {need / 1e9:.1f} GB and the "
-                      f"disk has {free / 1e9:.1f} GB free; choose another folder or turn off the zip")
+        raise OSError(f"not enough free space for this export: it needs about {need / 1e9:.1f} GB and the "
+                      f"disk has {free / 1e9:.1f} GB free; choose another folder, or turn off the zip of a print export")
 
 
 def write_photo(src: str, out_dir: Path, stem: str, is_retouched: bool, raw_writer: RawWriter | None) -> tuple[Path, str]:
