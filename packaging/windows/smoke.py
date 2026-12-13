@@ -17,6 +17,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image
@@ -88,6 +89,26 @@ def main() -> None:
         check("originals untouched", all((photos / n).read_bytes() == b for n, b in before.items()))
 
 
+def folder_dialog() -> None:
+    """The system's folder dialog opens from the packaged app; close it like a person pressing Cancel."""
+    import ctypes
+
+    user32 = ctypes.windll.user32
+    user32.FindWindowW.restype = ctypes.c_void_p
+    with ThreadPoolExecutor(1) as ex:
+        answer = ex.submit(call, "/api/home/pick-folder", {})
+        hwnd = None
+        for _ in range(120):
+            hwnd = user32.FindWindowW(None, "Choose a folder with photos")
+            if hwnd or answer.done():
+                break
+            time.sleep(0.5)
+        check("folder dialog opens", hwnd)
+        time.sleep(1)
+        user32.PostMessageW(ctypes.c_void_p(hwnd), 0x0010, 0, 0)  # WM_CLOSE
+        check("folder dialog cancelled", answer.result(60) == {"path": None, "supported": True})
+
+
 def run(app: subprocess.Popen, tmp: Path, photos: Path, face: str | None) -> None:
     t0 = time.time()
     while True:
@@ -104,6 +125,9 @@ def run(app: subprocess.Popen, tmp: Path, photos: Path, face: str | None) -> Non
     check("page", b'<div id="app">' in page and "html" in kind)
     js = next(p for p in page.decode().split('"') if p.endswith(".js"))
     check("script type", "javascript" in call(js)[1])
+
+    if sys.platform == "win32":
+        folder_dialog()
 
     name = call("/api/home/libraries", {"name": "smoke test", "roots": [str(photos.parent)]})["name"]
     call(f"/api/home/libraries/{name}/run", {"analyze": True})

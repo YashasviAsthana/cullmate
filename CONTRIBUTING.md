@@ -1,7 +1,7 @@
 # Contributing to cullmate
 
 Thanks for helping. Bug reports, camera support reports and pull requests are all welcome. Help is
-especially wanted with RAW formats beyond Sony ARW, Windows support, and the CPU-only path.
+especially wanted with RAW formats beyond Sony ARW, reports from Windows PCs, and the CPU-only path.
 
 ## Never share private photos
 
@@ -26,6 +26,19 @@ While working on the UI, `npm run dev` in `frontend/` serves it with hot reload;
 `uv run cullmate serve <catalog>` alongside it.
 
 Keep your test catalogs away from your real data dir with `CULLMATE_HOME=/some/test/dir`.
+
+## The Windows app
+
+CI builds, installs and drives the app on Windows for every pull request
+([`windows.yml`](.github/workflows/windows.yml)) and keeps the installer as a build artifact. On a Windows PC:
+
+```powershell
+cd frontend; npm ci; npm run build; cd ..
+uv sync --group exe
+uv run pyinstaller --noconfirm packaging/windows/cullmate.spec      # dist\cullmate\cullmate.exe
+iscc /DVersion=0.2.0 packaging\windows\cullmate.iss                # dist\cullmate-setup.exe (Inno Setup)
+uv run python packaging/windows/smoke.py -- dist\cullmate\cullmate.exe
+```
 
 ## Hard rules for changes
 
