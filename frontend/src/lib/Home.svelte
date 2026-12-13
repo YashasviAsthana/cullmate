@@ -31,8 +31,9 @@
       const s = await api.job().catch(() => null);
       if (!s) return;
       eta = est.text(s);
+      const moved = !s.running || s.stage !== job.stage; // photo counts change between stages
       job = s;
-      if (!s.running) home = await api.home();
+      if (moved) home = await api.home().catch(() => home);
     }, 1000);
     return () => clearInterval(t);
   });
